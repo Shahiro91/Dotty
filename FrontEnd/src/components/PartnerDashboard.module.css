@@ -112,7 +112,11 @@
 .shareRow { display: flex; gap: 8px; }
 .shareRow .textInput { flex: 1; }
 .copyButton { min-height: 39px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 4px; background: var(--store-primary, #c95031); color: white; cursor: pointer; font: inherit; font-size: 12px; font-weight: 800; white-space: nowrap; }
-@media (max-width: 520px) { .shareRow { flex-direction: column; } }
+.shareQr { margin-top: 16px; display: flex; align-items: center; gap: 16px; }
+.shareQr svg { flex: none; }
+.shareQr strong { font-size: 13px; }
+.shareQr p { margin: 6px 0 12px; color: #747a72; font-size: 12px; line-height: 1.5; }
+@media (max-width: 520px) { .shareRow { flex-direction: column; } .shareQr { flex-direction: column; align-items: flex-start; } }
 .billingHint { margin: 10px 0 0; color: #858a83; font-size: 11px; line-height: 1.5; }
 .planChange { margin: 0 0 14px; padding: 12px; display: grid; gap: 8px; border: 1px solid #e1e1d9; border-radius: 6px; background: #f8f7f1; }
 .planChange > label { color: #4a514a; font-size: 11px; font-weight: 750; }

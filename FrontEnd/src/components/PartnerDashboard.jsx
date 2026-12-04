@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, CircleDollarSign, Copy, CreditCard, Eye, FileSpreadsheet, FolderOpen, GripVertical, History, ImagePlus, LoaderCircle, LogOut, Megaphone, Menu, MessageCircle, Package, Pencil, Plus, Printer, RefreshCw, Save, Sparkles, Store, ToggleLeft, ToggleRight, Trash2, Users, UserPlus, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, CircleDollarSign, Copy, CreditCard, Download, Eye, FileSpreadsheet, FolderOpen, GripVertical, History, ImagePlus, LoaderCircle, LogOut, Megaphone, Menu, MessageCircle, Package, Pencil, Plus, Printer, RefreshCw, Save, Sparkles, Store, ToggleLeft, ToggleRight, Trash2, Users, UserPlus, X } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { apiRequest } from '../lib/api.js'
 import { businessFontOptions, getBusinessFontVariables } from '../lib/businessStyle.js'
@@ -891,7 +891,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
         </>}
         {section === 'stats' && <StatisticsDashboard data={statistics} isLoading={statisticsLoading} error={statisticsError} onRefresh={refreshStatistics} />}
         {section === 'catalog-import' && <CatalogImport token={token} plan={business.plan} onImported={refreshImportedCatalog} />}
-        {section === 'store' && <ShareLink slug={business.slug} />}
+        {section === 'store' && <ShareLink slug={business.slug} onError={setError} />}
         {section === 'store' && <section className={styles.optionToggleCard}>
           <div><strong>Envíos a domicilio</strong><small>Si lo desactivás, los clientes solo podrán elegir retiro en el local.</small></div>
           <label className={styles.switchRow}>
@@ -1361,8 +1361,9 @@ function calendarDaysBetween(from, to) {
   return Math.round((toDay - fromDay) / 86_400_000)
 }
 
-function ShareLink({ slug }) {
+function ShareLink({ slug, onError }) {
   const [copied, setCopied] = useState(false)
+  const qrRef = useRef(null)
   const url = `${window.location.origin}/local/${slug}`
 
   async function copy() {
@@ -1377,11 +1378,31 @@ function ShareLink({ slug }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  function downloadQr() {
+    if (!qrRef.current) {
+      onError('No pudimos generar el código QR. Intentá nuevamente.')
+      return
+    }
+    const svg = new XMLSerializer().serializeToString(qrRef.current)
+    const link = document.createElement('a')
+    link.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    link.download = `qr-${slug}.svg`
+    link.click()
+  }
+
   return <section className={styles.shareLink}>
     <div className={styles.sectionHeading}><h2>Link de tu local</h2><p>Copialo y pegalo en WhatsApp o redes para que tus clientes hagan pedidos.</p></div>
     <div className={styles.shareRow}>
       <input id="share-link-input" className={styles.textInput} value={url} readOnly aria-label="Link de tu local" onFocus={(event) => event.target.select()} />
       <button type="button" className={styles.copyButton} onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? '¡Copiado!' : 'Copiar link'}</button>
+    </div>
+    <div className={styles.shareQr}>
+      <QRCodeSVG ref={qrRef} value={url} size={160} marginSize={4} role="img" aria-label="Código QR del link de tu local" />
+      <div>
+        <strong>Código QR de tu local</strong>
+        <p>Descargalo para imprimirlo y compartirlo con tus clientes.</p>
+        <button type="button" className={styles.copyButton} onClick={downloadQr}><Download size={16} /> Descargar QR (SVG)</button>
+      </div>
     </div>
   </section>
 }

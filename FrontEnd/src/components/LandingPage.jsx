@@ -21,9 +21,9 @@ const steps = [
 ]
 
 const plans = [
-  { id: 'basic', name: 'Básico', price: '$15.000', items: ['Tienda online con tu link', 'Tablero de pedidos y clientes', 'Puntos y canjes', 'Estadísticas de ventas'] },
-  { id: 'vip', name: 'VIP', price: '$25.000', items: ['Todo lo del plan Básico', 'Importación de carta desde Excel', 'Puntos dobles los días que elijas'] },
-  { id: 'vip_plus', name: 'VIP PLUS', price: '$35.000', featured: true, items: ['Todo lo del plan VIP', 'Notificaciones personalizadas para clientes con notificaciones activadas'] },
+  { id: 'basic', name: 'Básico', price: '$15.780', items: ['Tienda online con tu link', 'Tablero de pedidos y clientes', 'Puntos y canjes', 'Estadísticas de ventas'] },
+  { id: 'vip', name: 'VIP', price: '$25.340', items: ['Todo lo del plan Básico', 'Importación de carta desde Excel', 'Puntos dobles los días que elijas'] },
+  { id: 'vip_plus', name: 'VIP PLUS', price: '$36.980', featured: true, items: ['Todo lo del plan VIP', 'Notificaciones personalizadas para clientes con notificaciones activadas'] },
 ]
 
 function DashboardMockup() {

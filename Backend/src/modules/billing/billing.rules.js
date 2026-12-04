@@ -1,4 +1,4 @@
-export const PLAN_PRICES = { basic: 15000, vip: 25000, vip_plus: 35000 }
+export const PLAN_PRICES = { basic: 15780, vip: 25340, vip_plus: 36980 }
 export const PLAN_LABELS = { basic: 'Básico', vip: 'VIP', vip_plus: 'VIP PLUS' }
 export const BILLING_INITIAL_TRIAL_DAYS = 30
 export const BILLING_GRACE_DAYS = 5

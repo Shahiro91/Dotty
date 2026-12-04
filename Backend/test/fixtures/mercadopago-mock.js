@@ -9,11 +9,11 @@ globalThis.fetch = async (input, options) => {
   const match = /^\/v1\/payments\/(\d+)$/.exec(url.pathname)
   if (!match) return Response.json({ message: 'Ruta no simulada' }, { status: 404 })
   const payments = {
-    101: { id: 101, status: 'approved', external_reference: 'sabor-vivo-business-1', transaction_amount: 15000 },
-    102: { id: 102, status: 'pending', external_reference: 'sabor-vivo-business-1', transaction_amount: 15000 },
+    101: { id: 101, status: 'approved', external_reference: 'sabor-vivo-business-1', transaction_amount: 15780 },
+    102: { id: 102, status: 'pending', external_reference: 'sabor-vivo-business-1', transaction_amount: 15780 },
     103: { id: 103, status: 'approved', external_reference: 'sabor-vivo-business-1', transaction_amount: 1 },
-    104: { id: 104, status: 'rejected', external_reference: 'sabor-vivo-business-1', transaction_amount: 15000 },
-    105: { id: 105, status: 'approved', external_reference: 'other-reference', transaction_amount: 15000 },
+    104: { id: 104, status: 'rejected', external_reference: 'sabor-vivo-business-1', transaction_amount: 15780 },
+    105: { id: 105, status: 'approved', external_reference: 'other-reference', transaction_amount: 15780 },
   }
   return payments[match[1]]
     ? Response.json(payments[match[1]])
