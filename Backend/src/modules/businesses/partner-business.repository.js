@@ -46,6 +46,7 @@ async function readOverview(client, businessId, lock = false) {
             logo_scale AS "logoScale", font_family AS "fontFamily",
             bonus_points_days AS "bonusPointsDays",
             referral_enabled AS "referralEnabled", referral_points AS "referralPoints",
+            notification_points_enabled AS "notificationPointsEnabled", notification_points AS "notificationPoints",
             delivery_enabled AS "deliveryEnabled", addons_enabled AS "addonsEnabled",
             banner_data_url AS "bannerDataUrl", primary_color AS "primaryColor",
             secondary_color AS "secondaryColor", address, opening_hours AS "openingHours", whatsapp,
@@ -94,6 +95,52 @@ export async function setReferrals(businessId, enabled, points) {
   return rows[0]
 }
 
+export async function setNotificationPoints(businessId, enabled, points) {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const { rows } = await client.query(
+      `UPDATE businesses SET notification_points_enabled = $1, notification_points = $2 WHERE id = $3
+       RETURNING notification_points_enabled AS "notificationPointsEnabled", notification_points AS "notificationPoints"`,
+      [enabled, points, businessId],
+    )
+    if (!rows[0]) {
+      await client.query('ROLLBACK')
+      return null
+    }
+    let awarded = 0
+    if (enabled) {
+      const result = await client.query(
+        `WITH awards AS (
+           INSERT INTO notification_point_activations (customer_id, business_id, awarded_points)
+           SELECT DISTINCT s.customer_id, s.business_id, $2::integer
+           FROM push_subscriptions s JOIN customers c ON c.id = s.customer_id
+           WHERE s.business_id = $1 AND c.role = 'customer' AND EXISTS (
+             SELECT 1 FROM customer_orders o WHERE o.customer_id = s.customer_id
+               AND o.business_id = s.business_id AND o.status <> 'cancelled'
+           )
+           ON CONFLICT (customer_id, business_id) DO UPDATE SET awarded_points = EXCLUDED.awarded_points
+             WHERE notification_point_activations.awarded_points = 0
+           RETURNING customer_id, business_id, awarded_points
+         )
+         INSERT INTO customer_business_points (customer_id, business_id, points)
+         SELECT customer_id, business_id, awarded_points FROM awards
+         ON CONFLICT (customer_id, business_id) DO UPDATE SET points = customer_business_points.points + EXCLUDED.points
+         RETURNING customer_id`,
+        [businessId, points],
+      )
+      awarded = result.rowCount
+    }
+    await client.query('COMMIT')
+    return { ...rows[0], awarded }
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
 export async function getReferralSetting(slug) {
   const { rows } = await pool.query('SELECT referral_enabled FROM businesses WHERE slug = $1', [slug])
   return rows[0]
@@ -128,6 +175,7 @@ export async function updateBusiness(businessId, input) {
        WHERE id = $14
        RETURNING id, name, slug, plan, description, logo_data_url AS "logoDataUrl",
                  logo_scale AS "logoScale", font_family AS "fontFamily",
+                 notification_points_enabled AS "notificationPointsEnabled", notification_points AS "notificationPoints",
                  banner_data_url AS "bannerDataUrl", primary_color AS "primaryColor",
                  secondary_color AS "secondaryColor", address, opening_hours AS "openingHours", whatsapp,
                  delivery_enabled AS "deliveryEnabled", addons_enabled AS "addonsEnabled"`,

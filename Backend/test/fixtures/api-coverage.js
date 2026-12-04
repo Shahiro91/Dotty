@@ -21,6 +21,7 @@ const endpointGroups = [
   ['/partner/overview', 'GET'],
   ['/partner/bonus-days', 'PATCH'],
   ['/partner/referrals', 'PATCH'],
+  ['/partner/notification-points', 'PATCH'],
   ['/partner/business', 'PATCH'],
   ['/partner/business/options', 'PATCH'],
   ['/partner/business/videos', 'POST'],

@@ -31,6 +31,8 @@ export async function initializeDatabase() {
     ALTER TABLE businesses ADD COLUMN IF NOT EXISTS bonus_points_days SMALLINT[] NOT NULL DEFAULT '{}'::SMALLINT[];
     ALTER TABLE businesses ADD COLUMN IF NOT EXISTS referral_enabled BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE businesses ADD COLUMN IF NOT EXISTS referral_points INTEGER NOT NULL DEFAULT 0 CHECK (referral_points >= 0);
+    ALTER TABLE businesses ADD COLUMN IF NOT EXISTS notification_points_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE businesses ADD COLUMN IF NOT EXISTS notification_points INTEGER NOT NULL DEFAULT 0 CHECK (notification_points >= 0);
     ALTER TABLE businesses ADD COLUMN IF NOT EXISTS delivery_enabled BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE businesses ADD COLUMN IF NOT EXISTS addons_enabled BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE businesses ADD COLUMN IF NOT EXISTS orders_shift_started_at TIMESTAMPTZ;
@@ -228,6 +230,16 @@ export async function initializeDatabase() {
       PRIMARY KEY (endpoint, business_id)
     );
     CREATE INDEX IF NOT EXISTS push_subscriptions_business_idx ON push_subscriptions (business_id);
+    CREATE TABLE IF NOT EXISTS notification_point_activations (
+      customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      business_id BIGINT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      awarded_points INTEGER NOT NULL DEFAULT 0 CHECK (awarded_points >= 0),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (customer_id, business_id)
+    );
+    INSERT INTO notification_point_activations (customer_id, business_id)
+    SELECT DISTINCT customer_id, business_id FROM push_subscriptions
+    ON CONFLICT (customer_id, business_id) DO NOTHING;
     CREATE TABLE IF NOT EXISTS customer_business_points (
       customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
       business_id BIGINT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,

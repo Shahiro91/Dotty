@@ -8,11 +8,16 @@ function decodeKey(value) {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0))
 }
 
-export default function PushNotifications({ slug, token, orderId }) {
+export default function PushNotifications({ slug, token, orderId, onPointsAwarded }) {
   const [status, setStatus] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [awardedPoints, setAwardedPoints] = useState(0)
   const path = `/public/businesses/${encodeURIComponent(slug)}/push`
+
+  useEffect(() => {
+    setAwardedPoints(0)
+  }, [path, token])
 
   useEffect(() => {
     setStatus(null)
@@ -51,33 +56,26 @@ export default function PushNotifications({ slug, token, orderId }) {
       } else {
         subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeKey(status.publicKey) })
       }
-      await apiRequest(`${path}/subscribe`, { method: 'POST', token, body: { subscription: subscription.toJSON() } })
-      setStatus((current) => ({ ...current, subscribed: true }))
+      const result = await apiRequest(`${path}/subscribe`, { method: 'POST', token, body: { subscription: subscription.toJSON() } })
+      setStatus((current) => ({ ...current, subscribed: true, incentivePoints: 0 }))
+      setAwardedPoints(result.pointsAwarded)
+      if (result.pointsAwarded) onPointsAwarded(result.points)
     } catch (requestError) { setError(requestError.message) } finally { setBusy(false) }
   }
 
-  async function disable() {
-    setBusy(true)
-    setError('')
-    try {
-      const registration = await navigator.serviceWorker.ready
-      const subscription = await registration.pushManager.getSubscription()
-      if (subscription) await apiRequest(`${path}/unsubscribe`, { method: 'POST', token, body: { endpoint: subscription.endpoint } })
-      setStatus((current) => ({ ...current, subscribed: false }))
-    } catch (requestError) { setError(requestError.message) } finally { setBusy(false) }
-  }
-
-  if (!error && (!status?.enabled || (!status.eligible && !status.subscribed))) return null
+  if (!error && (!status?.enabled || (status.subscribed ? !awardedPoints : !status.eligible))) return null
   return <section className={styles.notifications} aria-label="Notificaciones del local">
-    {status?.enabled && (status.eligible || status.subscribed) && <>
+    {status?.enabled && status.eligible && !status.subscribed && <>
       <div>
-        <strong>{status.subscribed ? 'Notificaciones activadas' : '¿Querés enterarte de los nuevos canjes y ofertas de este local?'}</strong>
-        <p>{status.subscribed ? 'Te avisaremos sobre nuevos canjes y cambios en puntos dobles.' : 'Recibí novedades en este dispositivo. Podés desactivarlas cuando quieras.'}</p>
+        <strong>¿Querés enterarte de los nuevos canjes y ofertas de este local?</strong>
+        <p>Recibí novedades en este dispositivo.</p>
+        {status.incentivePoints > 0 && <p>¡Sumá {status.incentivePoints} puntos al activar las notificaciones por primera vez!</p>}
       </div>
-      <button type="button" disabled={busy} onClick={status.subscribed ? disable : enable}>
-        {busy ? 'Guardando...' : status.subscribed ? 'Desactivar' : 'Activar notificaciones'}
+      <button type="button" disabled={busy} onClick={enable}>
+        {busy ? 'Guardando...' : 'Activar notificaciones'}
       </button>
     </>}
+    {status?.subscribed && awardedPoints > 0 && <p role="status">¡Sumaste {awardedPoints} puntos por activar las notificaciones!</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </section>
 }

@@ -96,10 +96,62 @@ test('push subscriptions and publication stay scoped to eligible customers and l
     for (let attempt = 0; attempt < 100 && notifications.length < count; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 20))
     assert.equal(notifications.length, count)
   }
-  assert.equal((await request(`${path}/subscribe`, token, { subscription })).status, 200)
+  const firstSubscription = await request(`${path}/subscribe`, token, { subscription })
+  assert.equal(firstSubscription.status, 200)
+  assert.equal(firstSubscription.data.pointsAwarded, 0)
+  await db.query('DELETE FROM notification_point_activations WHERE customer_id = $1 AND business_id = $2', [customer.id, business.id])
   assert.equal((await request('/public/businesses/otro-test/push/subscribe', token, { subscription })).status, 403)
   assert.equal((await request('/public/businesses/otro-test/push/subscribe', otherCustomerToken, { subscription: otherSubscription })).status, 200)
   assert.equal((await request(`${path}/status`, token, { endpoint: subscription.endpoint })).data.subscribed, true)
+  const settingsPath = '/partner/notification-points'
+  assert.equal((await request(settingsPath, token, { enabled: true, points: 40 }, 'PATCH')).status, 403)
+  assert.equal((await request(settingsPath, partnerToken, { enabled: true, points: 0 }, 'PATCH')).status, 400)
+  assert.equal((await request(settingsPath, partnerToken, { enabled: true, points: 100001 }, 'PATCH')).status, 400)
+  const enabled = await request(settingsPath, partnerToken, { enabled: true, points: 40 }, 'PATCH')
+  assert.equal(enabled.status, 200, `${JSON.stringify(enabled.data)} ${output}`)
+  assert.equal(enabled.data.awarded, 1)
+  const balance = async (customerId, businessId) => {
+    const { rows } = await db.query('SELECT points FROM customer_business_points WHERE customer_id = $1 AND business_id = $2', [customerId, businessId])
+    return rows[0]?.points || 0
+  }
+  assert.equal(await balance(customer.id, business.id), 40)
+  assert.equal((await request(settingsPath, partnerToken, { enabled: true, points: 50 }, 'PATCH')).data.awarded, 0)
+  assert.equal((await request(`${path}/unsubscribe`, token, { endpoint: subscription.endpoint })).status, 200)
+  assert.equal((await request(`${path}/subscribe`, token, { subscription })).data.pointsAwarded, 0)
+  assert.equal(await balance(customer.id, business.id), 40)
+
+  await db.query(
+    "INSERT INTO customer_orders (customer_id, business_id, total, points_awarded, items) VALUES ($1, $2, 1, 0, '[]')",
+    [otherCustomer.id, business.id],
+  )
+  assert.equal((await request(`${path}/status`, otherCustomerToken, { endpoint: otherSubscription.endpoint })).data.incentivePoints, 50)
+  const secondDevice = { ...otherSubscription, endpoint: 'https://fcm.googleapis.com/fcm/send/second-device' }
+  const concurrent = await Promise.all([
+    request(`${path}/subscribe`, otherCustomerToken, { subscription: otherSubscription }),
+    request(`${path}/subscribe`, otherCustomerToken, { subscription: secondDevice }),
+  ])
+  assert.deepEqual(concurrent.map((result) => result.data.pointsAwarded).sort((a, b) => a - b), [0, 50])
+  assert.equal(await balance(otherCustomer.id, business.id), 50)
+  assert.equal((await request(settingsPath, basicPartnerToken, { enabled: true, points: 20 }, 'PATCH')).data.awarded, 1)
+  assert.equal(await balance(otherCustomer.id, otherBusiness.id), 20)
+  await request(`${path}/unsubscribe`, otherCustomerToken, { endpoint: otherSubscription.endpoint })
+  await request(`${path}/unsubscribe`, otherCustomerToken, { endpoint: secondDevice.endpoint })
+
+  const { rows: [thirdCustomer] } = await db.query("INSERT INTO customers (phone, role) VALUES ('99990000', 'customer') RETURNING id")
+  const thirdToken = jwt.sign({ sub: String(thirdCustomer.id), phoneOnly: true }, secret)
+  await db.query(
+    "INSERT INTO customer_orders (customer_id, business_id, total, points_awarded, items) VALUES ($1, $2, 1, 0, '[]')",
+    [thirdCustomer.id, business.id],
+  )
+  const thirdSubscription = { ...otherSubscription, endpoint: 'https://fcm.googleapis.com/fcm/send/third-device' }
+  assert.equal((await request(settingsPath, partnerToken, { enabled: false, points: 50 }, 'PATCH')).status, 200)
+  assert.equal((await request(`${path}/subscribe`, thirdToken, { subscription: thirdSubscription })).data.pointsAwarded, 0)
+  await request(`${path}/unsubscribe`, thirdToken, { endpoint: thirdSubscription.endpoint })
+  assert.equal((await request(settingsPath, partnerToken, { enabled: true, points: 50 }, 'PATCH')).data.awarded, 0)
+  assert.equal((await request(`${path}/status`, thirdToken, { endpoint: thirdSubscription.endpoint })).data.incentivePoints, 0)
+  assert.equal((await request(`${path}/subscribe`, thirdToken, { subscription: thirdSubscription })).data.pointsAwarded, 0)
+  assert.equal(await balance(thirdCustomer.id, business.id), 0)
+  await request(`${path}/unsubscribe`, thirdToken, { endpoint: thirdSubscription.endpoint })
   assert.equal((await request('/partner/notifications/custom', partnerToken, { message: '   ' })).status, 400)
   assert.equal((await request('/partner/notifications/custom', partnerToken, { message: 'x'.repeat(201) })).status, 400)
   assert.equal((await request('/partner/notifications/custom', basicPartnerToken, { message: 'Oferta' })).status, 403)

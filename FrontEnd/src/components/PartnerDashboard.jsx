@@ -892,6 +892,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
         {section === 'stats' && <StatisticsDashboard data={statistics} isLoading={statisticsLoading} error={statisticsError} onRefresh={refreshStatistics} />}
         {section === 'catalog-import' && <CatalogImport token={token} plan={business.plan} onImported={refreshImportedCatalog} />}
         {section === 'store' && <ShareLink slug={business.slug} onError={setError} />}
+        {section === 'store' && <NotificationPointsSettings token={token} business={business} onSaved={(result) => setBusiness((current) => ({ ...current, notificationPointsEnabled: result.notificationPointsEnabled, notificationPoints: result.notificationPoints }))} onError={setError} onMessage={flash} />}
         {section === 'store' && <section className={styles.optionToggleCard}>
           <div><strong>Envíos a domicilio</strong><small>Si lo desactivás, los clientes solo podrán elegir retiro en el local.</small></div>
           <label className={styles.switchRow}>
@@ -1359,6 +1360,50 @@ function calendarDaysBetween(from, to) {
   const fromDay = Date.UTC(Number(fromParts.year), Number(fromParts.month) - 1, Number(fromParts.day))
   const toDay = Date.UTC(Number(toParts.year), Number(toParts.month) - 1, Number(toParts.day))
   return Math.round((toDay - fromDay) / 86_400_000)
+}
+
+function NotificationPointsSettings({ token, business, onSaved, onError, onMessage }) {
+  const [enabled, setEnabled] = useState(Boolean(business.notificationPointsEnabled))
+  const [points, setPoints] = useState(String(business.notificationPoints || ''))
+  const [saving, setSaving] = useState(false)
+
+  async function save(event) {
+    event.preventDefault()
+    const amount = enabled ? Number(points) : Number(business.notificationPoints || 0)
+    if (!Number.isInteger(amount) || amount < 0 || amount > 100000 || (enabled && amount < 1)) {
+      onError('Ingresá una cantidad de puntos entre 1 y 100.000 para activar el incentivo.')
+      return
+    }
+    setSaving(true)
+    onError('')
+    try {
+      const result = await apiRequest('/partner/notification-points', { method: 'PATCH', token, body: { enabled, points: amount } })
+      onSaved(result)
+      setPoints(String(result.notificationPoints || ''))
+      onMessage(result.awarded ? `Incentivo guardado. Se acreditaron puntos a ${result.awarded} clientes con notificaciones activas.` : 'Incentivo de notificaciones guardado.')
+    } catch (error) {
+      onError(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <form className={`${styles.formSection} ${styles.notificationPointsSettings}`} onSubmit={save}>
+    <div className={styles.sectionHeading}>
+      <h2>Puntos por activar notificaciones</h2>
+      <p>Premiá una sola vez por local a los clientes con un pedido no cancelado. Al activar el incentivo, también reciben puntos quienes ya tienen notificaciones activas y todavía no recibieron este premio.</p>
+    </div>
+    <label className={styles.switchRow}>
+      <input className={styles.switchInput} type="checkbox" role="switch" aria-label="Activar puntos por notificaciones" checked={enabled} disabled={saving} onChange={(event) => setEnabled(event.target.checked)} />
+      <span className={styles.switchTrack} aria-hidden="true" />
+      <span className={styles.switchLabel}>{enabled ? 'Activado' : 'Desactivado'}</span>
+    </label>
+    {enabled && <label className={styles.referralPoints}>
+      <span>Puntos por cliente</span>
+      <div className={styles.referralPointsField}><input type="number" min="1" max="100000" step="1" inputMode="numeric" placeholder="Ej: 50" value={points} onChange={(event) => setPoints(event.target.value)} disabled={saving} required /><em>puntos</em></div>
+    </label>}
+    <button className={styles.primaryButton} type="submit" disabled={saving}>{saving ? 'Guardando...' : 'Guardar incentivo'}</button>
+  </form>
 }
 
 function ShareLink({ slug, onError }) {

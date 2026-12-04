@@ -357,6 +357,7 @@ test('phone login, orders and partner access', { skip: !databaseUrl, timeout: 60
   assert.equal((await request(`/partner/rewards/${discount.data.reward.id}`, { method: 'DELETE', token: owner.data.token })).status, 204)
 
   const billingBefore = await request('/partner/billing', { token: owner.data.token })
+  assert.equal((await request('/partner/notification-points', { method: 'PATCH', token: owner.data.token, body: { enabled: false, points: 0 } })).status, 200)
   assert.equal(billingBefore.data.billing.plan, 'basic')
   assert.equal((await request('/partner/billing/plan', { method: 'PUT', token: owner.data.token, body: { plan: 'invalid' } })).status, 400)
   const vipPlan = await request('/partner/billing/plan', { method: 'PUT', token: owner.data.token, body: { plan: 'vip' } })

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { authenticate } from '../../middleware/authenticate.js'
 import { requireCustomer, requirePartner, requirePartnerBilling, requireVipPlus } from '../../middleware/authorize.js'
 import { hasDoublePointsToday } from './business.rules.js'
-import { getPlan, getReferralSetting, setBonusDays, setReferrals, updateBusiness, updateOption } from './partner-business.repository.js'
+import { getPlan, getReferralSetting, setBonusDays, setNotificationPoints, setReferrals, updateBusiness, updateOption } from './partner-business.repository.js'
 import { readBusinessInput, readBusinessOption } from './partner-business.schema.js'
 import { createReferralCode, loadOverview } from './partner-business.service.js'
 import { notifyBusinessCustomers, vapidPublicKey } from '../notifications/push.service.js'
@@ -61,6 +61,19 @@ router.patch('/partner/referrals', authenticate, requirePartner, async (req, res
   }
   try {
     res.json(await setReferrals(req.businessId, enabled, points))
+  } catch (error) { next(error) }
+})
+
+router.patch('/partner/notification-points', authenticate, requirePartner, async (req, res, next) => {
+  const { enabled, points } = req.body || {}
+  if (typeof enabled !== 'boolean' || !Number.isInteger(points) || points < 0 || points > 100_000
+    || (enabled && points < 1)) {
+    return res.status(400).json({ error: 'Ingresá una cantidad de puntos válida entre 1 y 100.000 para activar el incentivo.' })
+  }
+  try {
+    const result = await setNotificationPoints(req.businessId, enabled, points)
+    if (!result) return res.status(404).json({ error: 'No se encontró el local asociado.' })
+    res.json(result)
   } catch (error) { next(error) }
 })
 
