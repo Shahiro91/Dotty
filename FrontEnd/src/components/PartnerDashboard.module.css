@@ -11,6 +11,7 @@
 .mobileSidebarHeader { display: flex; align-items: flex-start; gap: 6px; }
 .mobileSidebarHeader .brand { flex: 1; }
 .mobileMenuToggle { display: none; }
+.mobileMenuCount { min-width: 20px; height: 20px; padding: 0 4px; position: absolute; top: -7px; right: -7px; display: grid; place-items: center; box-sizing: border-box; border-radius: 99px; background: #e55036; color: white; font-size: 10px; font-weight: 800; }
 .sidebarLabel { margin: 0 9px 8px; color: var(--store-primary, #c95031); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
 .navigation { display: grid; gap: 4px; }
 .navItem { width: 100%; min-height: 42px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 5px; background: transparent; color: #e0e1e1; cursor: pointer; text-align: left; font: inherit; font-size: 12px; font-weight: 650; }
@@ -33,10 +34,6 @@
 .topbarSaveButton { min-height: 36px; padding: 0 11px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 5px; background: var(--store-primary, #c95031); color: white; cursor: pointer; font: inherit; font-size: 11px; font-weight: 750; }
 .topbarSaveButton:hover { filter: brightness(.92); }
 .topbarSaveButton:disabled { opacity: .6; cursor: wait; }
-.mobileAccessNotice { margin: 12px 0 0; padding: 11px 13px; display: flex; align-items: flex-start; gap: 9px; border: 1px solid #e7d49f; border-radius: 5px; background: #fff7df; color: #70531a; }
-.mobileAccessNotice svg { flex: 0 0 auto; margin-top: 1px; }
-.mobileAccessNotice p { margin: 0; font-size: 11px; line-height: 1.5; }
-.mobileAccessNotice strong { display: block; margin-bottom: 2px; font-size: 12px; }
 .error, .toast { margin: 13px 0; padding: 10px 12px; border-radius: 4px; font-size: 12px; }
 .error { background: #faeae6; color: #a13c2a; }
 .toast { background: #eaf3e8; color: #3b6440; }
@@ -367,7 +364,7 @@
   .sidebar { width: 100%; min-width: 0; min-height: auto; padding: 12px 10px 8px; position: static; align-self: stretch; }
   .mobileSidebarHeader { display: flex; align-items: center; gap: 8px; }
   .brand { flex: 1; margin: 0 4px 12px; }
-  .mobileMenuToggle { width: 40px; height: 40px; margin: 0 4px 12px 0; padding: 0; display: grid; place-items: center; border: 1px solid #5b5d5f; border-radius: 5px; background: transparent; color: #f1f1ef; cursor: pointer; }
+  .mobileMenuToggle { width: 40px; height: 40px; margin: 0 4px 12px 0; padding: 0; position: relative; display: grid; place-items: center; border: 1px solid #5b5d5f; border-radius: 5px; background: transparent; color: #f1f1ef; cursor: pointer; }
   .sidebarLabel { display: none; }
   .navigation { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .navigationOpen { display: grid; }
@@ -470,3 +467,31 @@
 @media (max-width: 640px) { .referralHead { flex-wrap: wrap; } .switchRow { margin-left: 54px; } }
 
 @media (max-width: 600px) { .board { grid-template-columns: minmax(0, 1fr); } .columnScroll { max-height: none; } }
+@media (max-width: 900px) {
+  .ordersToolbar { gap: 10px; }
+  .ordersToolbar button { min-height: 44px; flex: 1 1 130px; justify-content: center; font-size: 13px; }
+  .mobileOrderTabs { margin-top: 16px; padding: 8px 0; position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; background: #f4f3ed; }
+  .mobileOrderTabs button { min-width: 0; min-height: 44px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid #d9ddd5; border-radius: 6px; background: #fffefa; color: #48534a; cursor: pointer; font: inherit; font-size: 13px; font-weight: 750; text-align: left; }
+  .mobileOrderTabs strong { min-width: 25px; height: 25px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #e9ebe5; font-size: 12px; }
+  .mobileOrderTabs .mobileOrderTabActive { border-color: #9dbc97; background: #eaf3e8; color: #315d36; }
+  .mobileOrderTabActive strong { background: #d3e6cf; }
+  .board { margin-top: 6px; grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .columnScroll { max-height: none; padding-right: 0; overflow: visible; }
+  .columnHeader h2 { font-size: 15px; }
+  .columnEmpty { font-size: 13px; }
+  .orderCard { padding: 16px; }
+  .orderHeading, .orderHeading time, .orderPhone, .orderTotal, .pointsEarned { font-size: 13px; }
+  .customerName { font-size: 15px; }
+  .orderPhone { line-height: 1.5; overflow-wrap: anywhere; }
+  .orderCard li, .orderCard li strong { font-size: 13px; }
+  .orderCard li small, .orderDiscount { font-size: 12px; }
+  .orderDetailsButton { min-height: 44px; margin-top: 8px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #d9ddd5; border-radius: 5px; background: white; color: #48534a; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+  .orderActions { gap: 8px; }
+  .orderActions button, .orderActions a { min-height: 44px; font-size: 12px; }
+  .printTicketButton { width: 44px; }
+  .historyBackdrop { padding: 12px; }
+  .historyDialog { max-height: 90vh; }
+  .historyBack, .historyClose { min-height: 44px; min-width: 44px; justify-content: center; }
+  .historyList button { min-height: 64px; }
+  .historyDetail dl div { grid-template-columns: 90px minmax(0, 1fr); }
+}

@@ -20,6 +20,8 @@ En cada pedido de un local se solicita el nombre, el apellido opcional y los dat
 
 El WhatsApp de «Mi local» recibe los pedidos y puede modificarse sin cambiar el celular de la cuenta ni el email de acceso. Debe incluir el código de país para que WhatsApp pueda abrir el chat. Al confirmar un pedido se usa el número vigente, incluso si la tienda estaba abierta antes de actualizarlo.
 
+En el panel del local, la sección Pedidos también está disponible en celulares: los botones de estado muestran una lista por vez y su cantidad, y el botón del menú indica los pedidos entrantes. Se pueden gestionar pedidos, consultar el historial, imprimir tickets e iniciar una nueva jornada desde la misma sección.
+
 Las categorías se guardan por local y pueden existir antes de cargar productos; al iniciar, las categorías de productos existentes se migran automáticamente. Cada local tiene una página pública en `/local/<slug>`. Sus pedidos quedan en `customer_orders` con el `business_id` correspondiente. Los puntos se calculan con `points_per_unit` de cada producto. Cancelar un pedido revierte esos puntos una sola vez; cancelar un canje devuelve el costo descontado. El menú del sitio raíz conserva el cálculo heredado de 1 punto por cada $1.000.
 
 Al guardar un cambio de nombre del local se genera un nuevo enlace único para su tienda. Si un enlace conserva un nombre anterior, se actualiza automáticamente al abrir el panel del local. El enlace anterior y los códigos QR que lo contienen dejan de apuntar al local; el dueño debe compartir el enlace actualizado. Guardar otros cambios sin modificar el nombre conserva el enlace. Administración muestra el nombre actual de los locales vinculados y conserva el nombre original en las solicitudes sin local.

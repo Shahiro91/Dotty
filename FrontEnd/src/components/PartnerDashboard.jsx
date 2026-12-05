@@ -42,6 +42,7 @@ const orderStatuses = [
   { id: 'sent', label: 'Enviados' },
   { id: 'cancelled', label: 'Cancelados' },
 ]
+const mobileOrderLabels = { in_process: 'Entrantes', confirmed: 'Confirmados', sent: 'Enviados', cancelled: 'Cancelados' }
 
 const planLabels = { basic: 'Básico', vip: 'VIP', vip_plus: 'VIP PLUS' }
 const isVipPlan = (plan) => plan === 'vip' || plan === 'vip_plus'
@@ -155,7 +156,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
   const [section, setSection] = useState(() => {
     const isMobileViewport = window.matchMedia('(max-width: 900px)').matches
     const savedSection = window.sessionStorage.getItem(sectionStorageKey)
-    if (savedSection && sections.some((item) => item.id === savedSection) && !(isMobileViewport && savedSection === 'orders')) return savedSection
+    if (savedSection && sections.some((item) => item.id === savedSection)) return savedSection
     return isMobileViewport ? 'store' : 'orders'
   })
   const [business, setBusiness] = useState(null)
@@ -210,9 +211,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
     const updateViewport = (event) => {
       setIsMobile(event.matches)
       if (event.matches) {
-        setSection((currentSection) => currentSection === 'orders' ? 'store' : currentSection)
         setIsMobileMenuOpen(false)
-        setIsHistoryOpen(false)
       }
     }
     mediaQuery.addEventListener('change', updateViewport)
@@ -820,13 +819,14 @@ function PartnerDashboard({ token, user, onSignOut }) {
   const categoryProducts = products.filter((product) => product.category === selectedCategory)
 
   const boardOrders = shiftStartedAt ? orders.filter((order) => new Date(order.createdAt) >= new Date(shiftStartedAt)) : orders
+  const incomingOrderCount = boardOrders.filter((order) => order.status === 'in_process').length
   const isPastGracePeriod = billing && currentTime > new Date(billing.graceEndsAt).getTime()
   const isInGracePeriod = billing && currentTime > new Date(billing.dueAt).getTime() && !isPastGracePeriod
   const isSuspended = billing?.status === 'suspended' || isPastGracePeriod
   const isPaymentRequired = billing?.requiresInitialPayment === true
   const visibleSections = isSuspended || isPaymentRequired
     ? sections.filter((item) => item.id === 'billing')
-    : sections.filter((item) => !isMobile || item.id !== 'orders')
+    : sections
   const daysToDue = billing ? calendarDaysBetween(new Date(currentTime), new Date(billing.dueAt)) : null
   const billingAlert = !billing || isSuspended ? '' : billing.status === 'grace'
     ? `Tu suscripción venció. Tenés hasta el ${formatLongDate(billing.graceEndsAt)} para pagar; después tu cuenta se suspende.`
@@ -845,8 +845,9 @@ function PartnerDashboard({ token, user, onSignOut }) {
             <span><strong>{business.name}</strong><small>Panel del local</small></span>
           </a>
           <SupportButton token={token} />
-          <button className={styles.mobileMenuToggle} type="button" aria-label={isMobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={isMobileMenuOpen} onClick={() => setIsMobileMenuOpen((open) => !open)}>
+          <button className={styles.mobileMenuToggle} type="button" aria-label={`${isMobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}${incomingOrderCount ? `, ${incomingOrderCount} pedido${incomingOrderCount === 1 ? '' : 's'} entrante${incomingOrderCount === 1 ? '' : 's'}` : ''}`} aria-expanded={isMobileMenuOpen} onClick={() => setIsMobileMenuOpen((open) => !open)}>
             {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            {incomingOrderCount > 0 && <span className={styles.mobileMenuCount} aria-hidden="true">{incomingOrderCount}</span>}
           </button>
         </div>
         <span className={styles.sidebarLabel}>GESTIÓN</span>
@@ -856,7 +857,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
               <Icon size={17} /><span className={styles.navLabel}>{label}</span>
               {(id === 'bonus-points' || id === 'catalog-import') && <span className={styles.navVip}>VIP</span>}
               {id === 'custom-notifications' && <span className={styles.navVipPlus}>PLUS</span>}
-              {id === 'orders' && boardOrders.filter((order) => order.status === 'in_process').length > 0 && <span className={styles.navCount}>{boardOrders.filter((order) => order.status === 'in_process').length}</span>}
+              {id === 'orders' && incomingOrderCount > 0 && <span className={styles.navCount}>{incomingOrderCount}</span>}
             </button>
           ))}
         </nav>
@@ -872,21 +873,17 @@ function PartnerDashboard({ token, user, onSignOut }) {
           <div><span className={styles.eyebrow}>{business.name}</span><h1>{sections.find((item) => item.id === section)?.label}</h1></div>
           {section === 'store' && <button className={styles.topbarSaveButton} type="submit" form="business-settings-form" disabled={isSaving}><Save size={16} /> {isSaving ? 'Guardando...' : 'Guardar cambios'}</button>}
         </header>
-        {isMobile && <div className={styles.mobileAccessNotice} role="status">
-          <AlertCircle size={18} aria-hidden="true" />
-          <p><strong>¿Necesitás todas las funcionalidades?</strong> Ingresá desde una computadora. Algunas opciones no están disponibles desde el celular.</p>
-        </div>}
         {error && <p className={styles.error} role="alert">{error}</p>}
         {message && <p className={styles.toast} role="status">{message}</p>}
         {billingAlert && section !== 'billing' && <button type="button" className={styles.billingAlert} onClick={() => setSection('billing')}><AlertCircle size={16} /> {billingAlert} <strong>Ver suscripción</strong></button>}
 
         {section === 'billing' && <BillingPanel token={token} billing={billing} setBilling={setBilling} onPlanChange={(plan) => setBusiness((current) => ({ ...current, plan }))} isSuspended={isSuspended} onError={setError} />}
-        {!isMobile && section === 'orders' && <>
+        {section === 'orders' && <>
           <div className={styles.ordersToolbar}>
             <button type="button" className={styles.shiftButton} disabled={isStartingShift} onClick={startNewShift}>{isStartingShift ? <LoaderCircle size={15} className={styles.spinner} /> : <RefreshCw size={15} />} Nueva jornada</button>
             <button type="button" className={styles.historyButton} onClick={() => setIsHistoryOpen(true)}><History size={15} /> Historial</button>
           </div>
-          <OrdersBoard orders={boardOrders} businessName={business.name} busyOrderId={busyOrderId} onChangeStatus={changeOrderStatus} />
+          <OrdersBoard orders={boardOrders} businessName={business.name} busyOrderId={busyOrderId} onChangeStatus={changeOrderStatus} isMobile={isMobile} />
           {isHistoryOpen && <OrderHistory orders={orders} onClose={() => setIsHistoryOpen(false)} />}
         </>}
         {section === 'stats' && <StatisticsDashboard data={statistics} isLoading={statisticsLoading} error={statisticsError} onRefresh={refreshStatistics} />}
@@ -1626,9 +1623,10 @@ function OrderHistory({ orders, onClose }) {
   </div>
 }
 
-function OrdersBoard({ orders, businessName, busyOrderId, onChangeStatus }) {
+function OrdersBoard({ orders, businessName, busyOrderId, onChangeStatus, isMobile }) {
   const [printingOrderId, setPrintingOrderId] = useState(null)
   const [expandedOrderId, setExpandedOrderId] = useState(null)
+  const [mobileStatus, setMobileStatus] = useState('in_process')
 
   function toggleOrder(event, orderId) {
     if (event.target.closest('a, button')) return
@@ -1646,8 +1644,14 @@ function OrdersBoard({ orders, businessName, busyOrderId, onChangeStatus }) {
     window.setTimeout(() => window.print(), 50)
   }
 
-  return <div className={styles.board}>
-    {orderStatuses.map((status) => {
+  return <>
+    {isMobile && <nav className={styles.mobileOrderTabs} aria-label="Estados de pedidos">
+      {orderStatuses.map((status) => <button key={status.id} type="button" className={mobileStatus === status.id ? styles.mobileOrderTabActive : ''} aria-pressed={mobileStatus === status.id} onClick={() => setMobileStatus(status.id)}>
+        <span>{mobileOrderLabels[status.id]}</span><strong>{orders.filter((order) => order.status === status.id).length}</strong>
+      </button>)}
+    </nav>}
+    <div className={styles.board}>
+    {orderStatuses.filter((status) => !isMobile || status.id === mobileStatus).map((status) => {
       const columnOrders = orders.filter((order) => order.status === status.id)
       const columnHasPrintingOrder = columnOrders.some((order) => order.id === printingOrderId)
       return <section className={`${styles.orderColumn} ${columnHasPrintingOrder ? styles.printingOrderColumn : ''}`} key={status.id}>
@@ -1667,6 +1671,7 @@ function OrdersBoard({ orders, businessName, busyOrderId, onChangeStatus }) {
             {order.deliveryLat != null && <a className={styles.orderPhone} href={`https://www.google.com/maps?q=${order.deliveryLat},${order.deliveryLng}`} target="_blank" rel="noreferrer">Ver ubicación exacta</a>}
             {order.paymentMethod && <p className={styles.orderPhone}>💳 {order.paymentMethod === 'mercado_pago' ? 'Mercado Pago' : 'Efectivo'}{order.cashPaymentAmount ? ` · paga con ${currency.format(order.cashPaymentAmount)} (vuelto ${currency.format(order.cashPaymentAmount - order.total)})` : ''}</p>}
             {order.customerNotes && <p className={styles.orderPhone}>📝 {order.customerNotes}</p>}
+            {isMobile && collapsible && <button className={styles.orderDetailsButton} type="button" aria-expanded={showDetails} onClick={() => setExpandedOrderId(showDetails ? null : order.id)}>{showDetails ? 'Ocultar productos' : 'Ver productos'} <ChevronDown size={16} /></button>}
             {showDetails && <ul>{order.items.map((item, index) => <li key={`${item.id}-${index}`}><span>{item.quantity} x {item.name}{item.addOns?.length > 0 && <small>Agregados: {item.addOns.map((addon) => `${addon.name} (+${currency.format(addon.price)})`).join(', ')}</small>}{item.isReward && <small>Canje por {item.pointsSpent} puntos</small>}</span><strong>{currency.format(item.unitPrice * item.quantity)}</strong></li>)}</ul>}
             {Number(order.discountAmount) > 0 && <>
               <div className={styles.orderTotal}><span>Subtotal</span><strong>{currency.format(order.subtotal || order.total)}</strong></div>
@@ -1691,7 +1696,8 @@ function OrdersBoard({ orders, businessName, busyOrderId, onChangeStatus }) {
         })}</div>}
       </section>
     })}
-  </div>
+    </div>
+  </>
 }
 
 export default PartnerDashboard
