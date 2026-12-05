@@ -49,17 +49,21 @@ function playOrderTone(context) {
   const start = context.currentTime
   const oscillator = context.createOscillator()
   const gain = context.createGain()
-  oscillator.type = 'sine'
-  oscillator.frequency.setValueAtTime(660, start)
-  oscillator.frequency.setValueAtTime(880, start + 0.13)
-  gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02)
-  gain.gain.setValueAtTime(0.12, start + 0.22)
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.32)
+  oscillator.type = 'triangle'
+  for (let repetition = 0; repetition < 3; repetition += 1) {
+    for (const [index, frequency] of [740, 988].entries()) {
+      const noteStart = start + repetition * 0.6 + index * 0.25
+      oscillator.frequency.setValueAtTime(frequency, noteStart)
+      gain.gain.setValueAtTime(0.0001, noteStart)
+      gain.gain.exponentialRampToValueAtTime(0.22, noteStart + 0.02)
+      gain.gain.setValueAtTime(0.22, noteStart + 0.17)
+      gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.22)
+    }
+  }
   oscillator.connect(gain)
   gain.connect(context.destination)
   oscillator.start(start)
-  oscillator.stop(start + 0.32)
+  oscillator.stop(start + 1.67)
 }
 
 const planLabels = { basic: 'Básico', vip: 'VIP', vip_plus: 'VIP PLUS' }
