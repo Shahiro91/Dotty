@@ -49,24 +49,19 @@ function playOrderTone(context) {
   const start = context.currentTime
   const oscillator = context.createOscillator()
   const gain = context.createGain()
-  const modulation = context.createOscillator()
-  const modulationGain = context.createGain()
-  oscillator.type = 'sawtooth'
-  oscillator.frequency.setValueAtTime(420, start)
-  modulation.frequency.setValueAtTime(30, start)
-  modulationGain.gain.setValueAtTime(18, start)
+  oscillator.type = 'sine'
+  oscillator.frequency.setValueAtTime(660, start)
+  oscillator.frequency.setValueAtTime(660, start + 0.18)
+  oscillator.frequency.linearRampToValueAtTime(880, start + 0.22)
   gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(0.22, start + 0.03)
-  gain.gain.setValueAtTime(0.22, start + 1.95)
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + 2)
-  modulation.connect(modulationGain)
-  modulationGain.connect(oscillator.frequency)
+  gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02)
+  gain.gain.exponentialRampToValueAtTime(0.07, start + 0.18)
+  gain.gain.exponentialRampToValueAtTime(0.18, start + 0.22)
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.95)
   oscillator.connect(gain)
   gain.connect(context.destination)
-  modulation.start(start)
   oscillator.start(start)
-  modulation.stop(start + 2)
-  oscillator.stop(start + 2)
+  oscillator.stop(start + 0.95)
 }
 
 const planLabels = { basic: 'Básico', vip: 'VIP', vip_plus: 'VIP PLUS' }
