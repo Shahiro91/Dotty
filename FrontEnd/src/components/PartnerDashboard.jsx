@@ -47,23 +47,27 @@ const mobileOrderLabels = { in_process: 'Entrantes', confirmed: 'Confirmados', s
 function playOrderTone(context) {
   if (context.state !== 'running') throw new Error('El navegador pausó el audio.')
   const start = context.currentTime
-  const oscillator = context.createOscillator()
-  const gain = context.createGain()
-  oscillator.type = 'triangle'
-  for (let repetition = 0; repetition < 3; repetition += 1) {
-    for (const [index, frequency] of [740, 988].entries()) {
-      const noteStart = start + repetition * 0.6 + index * 0.25
-      oscillator.frequency.setValueAtTime(frequency, noteStart)
-      gain.gain.setValueAtTime(0.0001, noteStart)
-      gain.gain.exponentialRampToValueAtTime(0.22, noteStart + 0.02)
-      gain.gain.setValueAtTime(0.22, noteStart + 0.17)
-      gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.22)
+  const partials = [
+    { frequency: 1568, volume: 0.2, decay: 0.6 },
+    { frequency: 2650, volume: 0.08, decay: 0.4 },
+    { frequency: 3950, volume: 0.04, decay: 0.25 },
+  ]
+  for (const { frequency, volume, decay } of partials) {
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    oscillator.type = 'sine'
+    oscillator.frequency.setValueAtTime(frequency, start)
+    for (let repetition = 0; repetition < 3; repetition += 1) {
+      const strike = start + repetition * 0.65
+      gain.gain.setValueAtTime(0.0001, strike)
+      gain.gain.exponentialRampToValueAtTime(volume, strike + 0.005)
+      gain.gain.exponentialRampToValueAtTime(0.0001, strike + decay)
     }
+    oscillator.connect(gain)
+    gain.connect(context.destination)
+    oscillator.start(start)
+    oscillator.stop(start + 1.9)
   }
-  oscillator.connect(gain)
-  gain.connect(context.destination)
-  oscillator.start(start)
-  oscillator.stop(start + 1.67)
 }
 
 const planLabels = { basic: 'Básico', vip: 'VIP', vip_plus: 'VIP PLUS' }
