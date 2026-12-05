@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, CircleDollarSign, Copy, CreditCard, Download, Eye, FileSpreadsheet, FolderOpen, GripVertical, History, ImagePlus, LoaderCircle, LogOut, Megaphone, Menu, MessageCircle, Package, Pencil, Plus, Printer, RefreshCw, Save, Sparkles, Store, ToggleLeft, ToggleRight, Trash2, Users, UserPlus, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, ChevronRight, CircleDollarSign, Copy, CreditCard, Download, Eye, FileSpreadsheet, FolderOpen, GripVertical, History, ImagePlus, LoaderCircle, LogOut, Megaphone, Menu, MessageCircle, Package, Pencil, Plus, Printer, RefreshCw, Save, Sparkles, Store, ToggleLeft, ToggleRight, Trash2, Users, UserPlus, Volume2, VolumeX, X } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { apiRequest } from '../lib/api.js'
 import { businessFontOptions, getBusinessFontVariables } from '../lib/businessStyle.js'
@@ -43,6 +43,24 @@ const orderStatuses = [
   { id: 'cancelled', label: 'Cancelados' },
 ]
 const mobileOrderLabels = { in_process: 'Entrantes', confirmed: 'Confirmados', sent: 'Enviados', cancelled: 'Cancelados' }
+
+function playOrderTone(context) {
+  if (context.state !== 'running') throw new Error('El navegador pausó el audio.')
+  const start = context.currentTime
+  const oscillator = context.createOscillator()
+  const gain = context.createGain()
+  oscillator.type = 'sine'
+  oscillator.frequency.setValueAtTime(660, start)
+  oscillator.frequency.setValueAtTime(880, start + 0.13)
+  gain.gain.setValueAtTime(0.0001, start)
+  gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02)
+  gain.gain.setValueAtTime(0.12, start + 0.22)
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.32)
+  oscillator.connect(gain)
+  gain.connect(context.destination)
+  oscillator.start(start)
+  oscillator.stop(start + 0.32)
+}
 
 const planLabels = { basic: 'Básico', vip: 'VIP', vip_plus: 'VIP PLUS' }
 const isVipPlan = (plan) => plan === 'vip' || plan === 'vip_plus'
@@ -172,6 +190,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
   const [shiftStartedAt, setShiftStartedAt] = useState(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [isStartingShift, setIsStartingShift] = useState(false)
+  const [orderSoundEnabled, setOrderSoundEnabled] = useState(false)
   const [statistics, setStatistics] = useState(null)
   const [statisticsLoading, setStatisticsLoading] = useState(true)
   const [statisticsError, setStatisticsError] = useState('')
@@ -196,6 +215,16 @@ function PartnerDashboard({ token, user, onSignOut }) {
   const [error, setError] = useState('')
   const cropDragRef = useRef(null)
   const draggedCategoryRef = useRef(null)
+  const audioContextRef = useRef(null)
+  const orderSoundEnabledRef = useRef(false)
+  const knownOrderIdsRef = useRef(null)
+
+  useEffect(() => () => {
+    const context = audioContextRef.current
+    if (context && context.state !== 'closed') {
+      context.close().catch((error) => console.error('No se pudo cerrar el audio de pedidos:', error))
+    }
+  }, [])
 
   useEffect(() => {
     window.sessionStorage.setItem(sectionStorageKey, section)
@@ -222,6 +251,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
     let isCurrent = true
     setIsLoading(true)
     setError('')
+    knownOrderIdsRef.current = null
     apiRequest('/partner/overview', { token })
       .then(async (overviewResult) => {
         if (overviewResult.business.slugUpdated) setMessage('El link de tu tienda se actualizó con el nombre actual. Compartí el nuevo link; los anteriores y sus códigos QR ya no funcionan.')
@@ -250,6 +280,7 @@ function PartnerDashboard({ token, user, onSignOut }) {
         setCategoryAddons(categoryAddonResult.addons)
         setProducts(productResult.products)
         setRewards(rewardResult.rewards)
+        knownOrderIdsRef.current = new Set(orderResult.orders.map((order) => order.id))
         setOrders(orderResult.orders)
         setShiftStartedAt(orderResult.shiftStartedAt)
         setCustomers(customerResult.customers)
@@ -325,9 +356,25 @@ function PartnerDashboard({ token, user, onSignOut }) {
       try {
         const result = await apiRequest('/partner/orders', { token })
         // Evita pisar un cambio de estado en curso con datos anteriores.
-        if (!isCurrent || busyOrderIdRef.current !== null) return
+        if (!isCurrent || document.hidden || busyOrderIdRef.current !== null) return
+        const knownOrderIds = knownOrderIdsRef.current
+        const hasNewOrder = knownOrderIds && result.orders.some((order) => order.status === 'in_process' && !knownOrderIds.has(order.id))
+        if (knownOrderIds) {
+          result.orders.forEach((order) => knownOrderIds.add(order.id))
+        } else {
+          knownOrderIdsRef.current = new Set(result.orders.map((order) => order.id))
+        }
         setOrders(result.orders)
         setShiftStartedAt(result.shiftStartedAt)
+        if (hasNewOrder && orderSoundEnabledRef.current) {
+          try {
+            playOrderTone(audioContextRef.current)
+          } catch (soundError) {
+            orderSoundEnabledRef.current = false
+            setOrderSoundEnabled(false)
+            setError(`No pudimos reproducir la alerta: ${soundError.message} Activá el sonido nuevamente.`)
+          }
+        }
         const customerResult = await apiRequest('/partner/customers', { token })
         if (isCurrent) setCustomers(customerResult.customers)
       } catch {
@@ -715,6 +762,26 @@ function PartnerDashboard({ token, user, onSignOut }) {
     } catch (shiftError) { setError(shiftError.message) } finally { setIsStartingShift(false) }
   }
 
+  async function toggleOrderSound() {
+    if (orderSoundEnabledRef.current) {
+      orderSoundEnabledRef.current = false
+      setOrderSoundEnabled(false)
+      return
+    }
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext
+      if (!AudioContext) throw new Error('Tu navegador no admite audio para las alertas.')
+      if (!audioContextRef.current || audioContextRef.current.state === 'closed') audioContextRef.current = new AudioContext()
+      await audioContextRef.current.resume()
+      playOrderTone(audioContextRef.current)
+      orderSoundEnabledRef.current = true
+      setOrderSoundEnabled(true)
+      setError('')
+    } catch (soundError) {
+      setError(`No pudimos activar el sonido: ${soundError.message}`)
+    }
+  }
+
   async function changeOrderStatus(order, status) {
     if (status === 'cancelled' && !window.confirm(`¿Cancelar el pedido #${order.id}? Se restarán ${order.pointsAwarded} puntos al cliente.`)) return
     setBusyOrderId(order.id)
@@ -882,7 +949,9 @@ function PartnerDashboard({ token, user, onSignOut }) {
           <div className={styles.ordersToolbar}>
             <button type="button" className={styles.shiftButton} disabled={isStartingShift} onClick={startNewShift}>{isStartingShift ? <LoaderCircle size={15} className={styles.spinner} /> : <RefreshCw size={15} />} Nueva jornada</button>
             <button type="button" className={styles.historyButton} onClick={() => setIsHistoryOpen(true)}><History size={15} /> Historial</button>
+            <button type="button" className={styles.historyButton} aria-pressed={orderSoundEnabled} onClick={toggleOrderSound}>{orderSoundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />} {orderSoundEnabled ? 'Sonido activado' : 'Activar sonido'}</button>
           </div>
+          <p className={styles.orderSoundHint}>Activá el sonido para recibir una alerta por pedidos nuevos mientras el panel esté visible. Se desactiva al recargar la página.</p>
           <OrdersBoard orders={boardOrders} businessName={business.name} busyOrderId={busyOrderId} onChangeStatus={changeOrderStatus} isMobile={isMobile} />
           {isHistoryOpen && <OrderHistory orders={orders} onClose={() => setIsHistoryOpen(false)} />}
         </>}
